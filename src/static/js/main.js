@@ -11,17 +11,143 @@ function convertHTMLEntity(text){
 
 function selectAndCut() {
 
-    navigator.clipboard.writeText($("#noteField").val()).then(() => {
-        document.getElementById("noteField").value = '';
+    navigator.clipboard.writeText(getNoteText()).then(() => {
+        setNoteText('');
         save();
       }, () => {
         /* clipboard write failed */
       });
 }
 
+function escapeHTML(text) {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function splitTrailingUrlPunctuation(url) {
+    let trailing = '';
+
+    while (url.length > 0) {
+        const lastChar = url[url.length - 1];
+
+        if (/[.,!?;:]/.test(lastChar) ||
+            (lastChar === ')' && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length)) {
+            trailing = lastChar + trailing;
+            url = url.slice(0, -1);
+        } else {
+            break;
+        }
+    }
+
+    return { url: url, trailing: trailing };
+}
+
+function linkifyText(text) {
+    const urlPattern = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
+    let output = '';
+    let lastIndex = 0;
+
+    text.replace(urlPattern, function(match, url, offset) {
+        const parts = splitTrailingUrlPunctuation(match);
+
+        output += escapeHTML(text.slice(lastIndex, offset));
+        lastIndex = offset + match.length;
+
+        if (parts.url === '') {
+            output += escapeHTML(parts.trailing);
+            return match;
+        }
+
+        const href = /^https?:\/\//i.test(parts.url) ? parts.url : 'https://' + parts.url;
+
+        output += '<a href="' + escapeHTML(href) + '" target="_blank" rel="noopener noreferrer">' +
+            escapeHTML(parts.url) +
+            '</a>' +
+            escapeHTML(parts.trailing);
+
+        return match;
+    });
+
+    return output + escapeHTML(text.slice(lastIndex));
+}
+
+function getNoteText() {
+    const noteField = document.getElementById("noteField");
+
+    return noteField.innerText.replace(/\u00a0/g, ' ');
+}
+
+function getCaretPosition(element) {
+    const selection = window.getSelection();
+
+    if (!selection.rangeCount) return null;
+
+    const range = selection.getRangeAt(0);
+
+    if (!element.contains(range.endContainer)) return null;
+
+    const preCaretRange = range.cloneRange();
+    preCaretRange.selectNodeContents(element);
+    preCaretRange.setEnd(range.endContainer, range.endOffset);
+
+    return preCaretRange.toString().length;
+}
+
+function restoreCaretPosition(element, position) {
+    const range = document.createRange();
+    const selection = window.getSelection();
+    let currentPosition = 0;
+    let restored = false;
+
+    function visit(node) {
+        if (restored) return;
+
+        if (node.nodeType === Node.TEXT_NODE) {
+            const nextPosition = currentPosition + node.textContent.length;
+
+            if (position <= nextPosition) {
+                range.setStart(node, position - currentPosition);
+                range.collapse(true);
+                restored = true;
+            }
+
+            currentPosition = nextPosition;
+            return;
+        }
+
+        for (let i = 0; i < node.childNodes.length; i++) {
+            visit(node.childNodes[i]);
+        }
+    }
+
+    visit(element);
+
+    if (!restored) {
+        range.selectNodeContents(element);
+        range.collapse(false);
+    }
+
+    selection.removeAllRanges();
+    selection.addRange(range);
+}
+
+function setNoteText(text, caretPosition) {
+    const noteField = document.getElementById("noteField");
+
+    noteField.innerHTML = linkifyText(text);
+
+    if (caretPosition !== undefined && caretPosition !== null && document.activeElement === noteField) {
+        restoreCaretPosition(noteField, caretPosition);
+    }
+}
+
 function save() {
 
-    $.post( "/api/"+path , { note: $("#noteField").val() } )
+    $.post( "/api/"+path , { note: getNoteText() } )
     .done(function(data) {
         // saved
         //console.log(data);
@@ -45,11 +171,11 @@ function reloadNote (lastSave) {
         //$("#loader").hide();
         $("#errorMessage").hide();
         
-        $("#noteField").prop("disabled", false);
+        $("#noteField").attr("contenteditable", "true");
 
-        if (data['content'] != $("#noteField").val())
+        if (data['content'] != getNoteText())
         {
-            $("#noteField").val(data['content']);
+            setNoteText(data['content']);
             resizeToContent();
         }
 
@@ -104,6 +230,15 @@ function resizeToContent()
         // }
     }, 2000);
 
+    $('#noteField').on('paste', function(event) {
+        event.preventDefault();
+
+        const clipboardData = event.originalEvent.clipboardData || window.clipboardData;
+        const text = clipboardData.getData('text/plain');
+
+        document.execCommand('insertText', false, text);
+    });
+
     $('#noteField').on('change keyup paste input propertychange', function() {
         // console.log(lastSave);
         //resizeToContent();
@@ -114,6 +249,9 @@ function resizeToContent()
     let lastKeyPress;
     $('#noteField').on('change keyup paste input propertychange', function() {
         // $("#loader").transition('show').transition('stop all');
+        const caretPosition = getCaretPosition(document.getElementById("noteField"));
+        const noteText = getNoteText();
+        setNoteText(noteText, caretPosition);
         
         resizeToContent();
 
@@ -121,5 +259,10 @@ function resizeToContent()
         lastKeyPress = setTimeout(function() {
             save();
         }, 500);
+    });
+
+    $('#noteField').on('click', 'a', function(event) {
+        event.preventDefault();
+        window.open(this.href, '_blank', 'noopener');
     });
 })();
