@@ -9,17 +9,49 @@ function convertHTMLEntity(text){
     });
 }
 
+function selectAndCut() {
+
+    navigator.clipboard.writeText($("#noteField").val()).then(() => {
+        document.getElementById("noteField").value = '';
+        save();
+      }, () => {
+        /* clipboard write failed */
+      });
+}
+
+function save() {
+
+    $.post( "/api/"+path , { note: $("#noteField").val() } )
+    .done(function(data) {
+        // saved
+        //console.log(data);
+        lastSave = 0;
+        // if($("#loader").is(":visible")){
+        //     $("#loader").transition('zoom');
+        // }
+    })
+    .fail(function() {
+        // fail
+    });
+}
 
 // Reload note
 function reloadNote (lastSave) {
+    
     $.getJSON( "/api/"+path, function( data ) {
         // Ignore load if last save < 2
         if (lastSave < 2) return;
 
-        $("#loader").hide();
+        //$("#loader").hide();
         $("#errorMessage").hide();
-        $("#noteField").val(data['content']);
+        
         $("#noteField").prop("disabled", false);
+
+        if (data['content'] != $("#noteField").val())
+        {
+            $("#noteField").val(data['content']);
+            resizeToContent();
+        }
 
         if(data['updateAtHumanize'] === '') {
             $("#updateAtHumanize").parent(".ribbon").hide();
@@ -32,6 +64,15 @@ function reloadNote (lastSave) {
             $("#errorMessage").show();
             $("#errorMessage").html("Connection lost!");
         });
+}
+
+function resizeToContent()
+{
+    // Resize to note content
+    $('#noteField').height(0);
+    $('#noteContainer').height(0);
+    let preferredHeight = document.getElementById("noteField").scrollHeight + 25;
+    $('#noteContainer').height(Math.max(295, preferredHeight));
 }
 
 
@@ -58,36 +99,27 @@ function reloadNote (lastSave) {
         }
 
         // If some fail, force hide the loader
-        if (lastSave > 2 ) {
-            $("#loader").hide();
-        }
+        // if (lastSave > 2 ) {
+        //     $("#loader").hide();
+        // }
     }, 2000);
-    $('#noteField').bind('input propertychange', function() {
+
+    $('#noteField').on('change keyup paste input propertychange', function() {
         // console.log(lastSave);
+        //resizeToContent();
         lastSave = 0;
     });
-    
 
     // Save content update
     let lastKeyPress;
-    $('#noteField').bind('input propertychange', function() {
-        $("#loader").transition('show').transition('stop all');
+    $('#noteField').on('change keyup paste input propertychange', function() {
+        // $("#loader").transition('show').transition('stop all');
         
+        resizeToContent();
+
         clearTimeout(lastKeyPress);
         lastKeyPress = setTimeout(function() {
-
-            $.post( "/api/"+path , { note: $("#noteField").val() } )
-                .done(function(data) {
-                    // saved
-                    //console.log(data);
-                    lastSave = 0;
-                    if($("#loader").is(":visible")){
-                        $("#loader").transition('zoom');
-                    }
-                })
-                .fail(function() {
-                    // fail
-                });
+            save();
         }, 500);
     });
 })();

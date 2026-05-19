@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>{{path}}</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 
     <!-- Semantic UI CSS -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/semantic-ui/2.4.1/semantic.min.css" />
+    <link rel="stylesheet" href="/static/css/semantic.min.css" />
 
     <!-- Hack font -->
-    <link rel="stylesheet" href="//cdn.jsdelivr.net/npm/hack-font@3/build/web/hack.css">
+    <link rel="stylesheet" href="/static/css/hack.css">
 
     <!-- Custom CSS -->
     <link rel="stylesheet" type="text/css" media="screen" href="/static/css/style.css" />
@@ -21,14 +21,13 @@
     <div id="noteArea">
         <div class="ui text container">
             <h2 class="ui header">
-                <div id="loader" class="ui active small inline loader" style="float: right"></div>
-                <span class="ui computer only grid">{{path}}</span>
+                <div id="loader" class="ui active small inline loader" style="float: right; display: none;"></div>
+                <div id="noteTitle" class="ui grid">{{path}}</div>
             </h2>
-            <div class="ui piled segment form">
-                <p class="ui blue right ribbon label" style="display: none"><span id="updateAtHumanize"></span></p>
+            <div class="ui piled segment form noselect">
+                <div class="ui blue right ribbon label" style="display: none"><span id="updateAtHumanize" onclick="selectAndCut();"></span></div>
                 <div id="errorMessage" class="ui red bottom attached label" style="display: none"></div>
-
-                <div class=" field" style="position: relative;">
+                <div id="noteContainer" class="field" style="position: relative;">
                     <textarea id="noteField" spellcheck="true" disabled></textarea>
                 </div>
             </div>
@@ -36,7 +35,7 @@
     </div>
        
     <!-- jQuery -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+    <script src="/static/js/jquery.min.js"></script>
 
     <!-- Main JS code -->
     <script>
@@ -46,6 +45,6 @@
     <script src="/static/js/main.js"></script>
 
     <!-- Semantic UI JS -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/semantic-ui/2.4.1/semantic.min.js"></script>
+    <script src="/static/js/semantic.min.js"></script>
 </body>
 </html>
