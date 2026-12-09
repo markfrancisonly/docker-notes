@@ -1,31 +1,25 @@
-FROM alpine
+FROM python:3.12-alpine
 
-RUN set -e \
-    # Install general dev tools
-    && apk add build-base python3-dev gcc alpine-sdk \
-    # Install python3 and virtualenv
-    && apk add py3-virtualenv \
-    # Install Redis
-    && apk add redis
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    FLASK_DEBUG=0
 
-# Install Python dependencies
-ADD ./requirements.txt /app/
-RUN set -x \
-    # Create virtualenv
-    && virtualenv -p python3 /venv \
-    # Install libs
-    && set +x \
-    && . /venv/bin/activate \
-    && set -x \
-    && pip install -r /app/requirements.txt
-
-ADD ./src /app
-ADD ./*.sh /
-
-RUN set -x \
-    # Fix permissions
-    && chmod +x /*.sh
+RUN apk upgrade --no-cache \
+    && apk add --no-cache redis \
+    && addgroup -S app \
+    && adduser -S -G app app
 
 WORKDIR /app
 
-CMD [ "/entrypoint.sh" ]
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --chown=app:app src/ .
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+USER app
+
+EXPOSE 5000
+
+CMD ["/entrypoint.sh"]
